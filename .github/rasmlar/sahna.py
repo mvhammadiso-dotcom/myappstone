@@ -89,10 +89,18 @@ assert version('com.liquid.notes'), 'Notes o\'rnatilmadi'
 print('Notes:', version('com.liquid.notes'))
 go('Yopish', 3)
 
-# Yopiq repo: yuklab bo'lmasligi tushuntiriladi
-tap('MTM hisobot: Yopiq', wait=5) or scroll_to('MTM hisobot: Yopiq') and tap('MTM hisobot: Yopiq', wait=5)
-need('Hali yuklab bo', 'yopiq ilova izohi chiqmadi')
-shot('09-yopiq')
+# Repolari yaqinda ochilgan ilovalar ham o'rnatiladigan bo'lishi kerak
+go('Ilovalar', 3)
+for n in ('MROS', 'MROS Kalendar', 'mrgram', 'MTM hisobot'):
+    need(n + ': O', n + ' yuklab bo\'lmayapti')
+go('MROS Kalendar: O', 6)
+for _ in range(40):
+    if find('Tayyor'):
+        break
+    tap('Install', 'Update', tries=1, wait=5)
+assert version('uz.mros.calendar'), 'Kalendar o\'rnatilmadi'
+print('Kalendar:', version('uz.mros.calendar'))
+go('Yopish', 3)
 back(3)
 
 # Qidiruv, sozlamalar, qora mavzu
