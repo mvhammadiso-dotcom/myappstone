@@ -43,7 +43,7 @@ val KNOWN = listOf(
         listOf("02-eslatmalar", "03-royxat", "01-jildlar", "04-qora-rejim"), mapOf(1 to "04-qora-rejim")),
     Known("mrgram", "mrgram", "uz.mrgram.mrgram", "1711daddffb42ceadcbee7b897c50f0e6499e3a6bebea86c05a2283631fdd0f9",
         "mrgram", "Lenta, xabarlar, hikoyalar", 0xFF101013, 0xFF3A3A42, 0xFF17171A,
-        emptyList()),
+        listOf("02-lenta", "05-profil", "03-xabarlar", "06-qidiruv")),
     Known("mtm", "mmt", "uz.mtm.hisobot", "1b46c9775687af28b8d921aa014351c3b3a76fb7256515a66a2ad6f2c53d3bee",
         "MTM hisobot", "Oylik ovqat hisoboti", 0xFF0A5A50, 0xFF17907F, 0xFF0F6E63,
         listOf("01-kunlik", "02-jadval", "03-mahsulotlar", "04-hisobot")),
