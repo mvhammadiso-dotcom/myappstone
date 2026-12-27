@@ -203,6 +203,9 @@ class Store private constructor(private val context: Context) {
 
     fun installPermission() = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+    /** Ruxsat berilgach o'rnatiladiganlar. */
+    var asked: List<App> = emptyList()
+
     fun busy(repo: String) = works[repo]?.step.let { it != null && it != Step.DONE && it != Step.FAILED }
 
     /** Ilovalarni navbat bilan o'rnatadi. */

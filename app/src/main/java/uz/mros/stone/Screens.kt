@@ -151,7 +151,7 @@ private fun action(store: Store, nav: Nav, app: App): () -> Unit {
 
 /** Ruxsat bo'lmasa o'rnatish oynasi ochiladi va u yerda so'raladi. */
 private fun begin(store: Store, list: List<App>, then: () -> Unit) {
-    if (store.canInstall()) store.install(list)
+    if (store.canInstall()) store.install(list) else store.asked = list
     then()
 }
 
@@ -527,12 +527,13 @@ private fun InstallPage(store: Store, nav: Nav, app: App, askNotifications: () -
     val backdrop = rememberBackdrop()
     val work = store.works[app.repo]
     val allowed = remember(work) { store.canInstall() }
-    var waiting by remember { mutableStateOf(false) }
+    var waiting by rememberSaveable { mutableStateOf(false) }
     // Ruxsat berib qaytilganda o'zi davom etadi
     LifecycleResumeEffect(app.repo) {
         if (waiting && store.canInstall()) {
             waiting = false
-            store.install(listOf(app))
+            store.install(store.asked.ifEmpty { listOf(app) })
+            store.asked = emptyList()
         }
         onPauseOrDispose { }
     }
