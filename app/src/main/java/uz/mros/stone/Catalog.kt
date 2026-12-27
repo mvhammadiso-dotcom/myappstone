@@ -34,7 +34,7 @@ val KNOWN = listOf(
         listOf("01-klaviatura", "02-sozlamalar", "03-qora-klaviatura", "04-qora-sozlamalar"), mapOf(1 to "03-qora-klaviatura", 2 to "04-qora-sozlamalar")),
     Known("sms", "sms", "uz.mros.messages", "851534f37acf8eca18da7f3424203ec9db61dae6b4500ea1fb7ae197c12369a8",
         "Xabarlar", "iOS uslubidagi SMS", 0xFF077A30, 0xFF1FAE50, 0xFF0B7C36,
-        listOf("02-suhbat", "01-suhbatlar", "03-sozlamalar", "06-qora-rejim"), mapOf(2 to "06-qora-rejim")),
+        listOf("02-suhbat", "01-suhbatlar", "03-sozlamalar", "06-qora-rejim"), mapOf(1 to "06-qora-rejim", 2 to "02-suhbat", 4 to "01-suhbatlar")),
     Known("cal", "klandar", "uz.mros.calendar", "c8b3632a7ff6208ab16f2695e9442c3113bebdf5279c4cd9c9049339e824de8f",
         "MROS Kalendar", "Oy, kun va yil ko‘rinishi", 0xFFB3180F, 0xFFF0493D, 0xFFC4271C,
         listOf("01-oy", "02-kun", "04-yil", "05-sozlamalar"), mapOf(1 to "06-qora-rejim")),

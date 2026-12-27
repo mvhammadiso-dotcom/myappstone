@@ -247,9 +247,9 @@ private fun TopTab(store: Store, nav: Nav) {
     val top = store.apps.filter { it.known != null }.sortedBy { (if (it.status == Status.LOCKED) 100 else 0) + order.indexOf(it.known!!.id) }.take(5)
     val state = rememberLazyListState()
     LazyRow(state = state, flingBehavior = rememberSnapFlingBehavior(state), contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        itemsIndexed(top, key = { _, a -> a.repo }) { i, a -> TopCard(store, nav, a, if (i % 2 == 0) -5f else 5f) }
+        itemsIndexed(top) { i, a -> TopCard(store, nav, a, if (i % 2 == 0) -5f else 5f) }
     }
-    val fresh = store.apps.filter { a -> top.none { it.repo == a.repo } || a.release != null }.sortedByDescending { (if (it.known == null) "1" else "0") + (it.release?.date ?: "") }.take(8)
+    val fresh = store.apps.filter { it.status != Status.LOCKED }.ifEmpty { store.apps }.sortedByDescending { (if (it.known == null) "1" else "0") + (it.release?.date ?: "") }.take(8)
     if (fresh.isNotEmpty()) {
         T("Yangi qo‘shilgan", 22, Modifier.padding(20.dp, 26.dp, 20.dp, 14.dp).semantics { heading() }, 700)
         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
