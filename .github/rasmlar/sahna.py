@@ -11,6 +11,25 @@ def version(pkg):
     return m[1] if m else None
 
 
+def need(text, why, limit=90):
+    """Matn chiqquncha kutadi; chiqmasa ekran rasmini saqlab to'xtaydi."""
+    end = time.time() + limit
+    while time.time() < end:
+        if find(text):
+            return
+        close_anr()
+        time.sleep(2)
+    print(why, '| ekranda:', ' | '.join((n.get('text') or n.get('content-desc') or '') for n in nodes())[:1500])
+    print('oldinda:', sh('sh', '-c', 'dumpsys window | grep mCurrentFocus'))
+    shot('xato')
+    raise SystemExit(why)
+
+
+def go(text, wait=4):
+    need(text, 'topilmadi: ' + text)
+    tap(text, wait=wait, must=True)
+
+
 # Eski SMS: do'kon buni yangilashi kerak
 urllib.request.urlretrieve('https://github.com/mvhammadiso-dotcom/sms/releases/download/v8.6.2-b58/MROS-Xabarlar.apk', 'eski.apk')
 adb('install', '-r', 'eski.apk', check=True, timeout=300)
@@ -19,29 +38,29 @@ print('eski SMS:', old)
 
 begin(PKG, 'Mr-App-Stone.apk')
 start(wait=12)
-assert find('Mr App Stone'), 'bosh oyna ochilmadi'
+need('Mr App Stone', 'bosh oyna ochilmadi')
 shot('01-top')
-tap('Ilovalar', wait=4, must=True)
+go('Ilovalar', 4)
 shot('02-ilovalar')
-tap('Yangilash, 1 ta', wait=4, must=True)
+go('Yangilash, 1 ta', 4)
 shot('03-yangilash')
 
 # Ilova sahifasi va ko'rinishlari
-tap('Ilovalar', wait=3, must=True)
-tap('Xabarlar', wait=8, must=True)
+go('Ilovalar', 3)
+go('Xabarlar', 8)
 shot('04-ilova')
-tap('Xabarlar, 1-ko', wait=5, must=True)
+go('Xabarlar, 1-ko', 5)
 shot('05-korinishlar')
 back(3)
 
 # Ruxsatsiz: do'kon ruxsat so'rashi kerak
 sh('appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'deny')
-tap('Yangilash', wait=5, must=True)
-assert find('Ruxsat berish'), 'ruxsat oynasi chiqmadi'
+go('Yangilash', 5)
+need('Ruxsat berish', 'ruxsat oynasi chiqmadi')
 shot('06-ruxsat')
 sh('appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
 back(3)
-tap('Yangilash', wait=1, must=True)
+go('Yangilash', 1)
 shot('07-yuklash')
 for _ in range(40):
     if find('Tayyor'):
@@ -56,28 +75,28 @@ new = version(SMS)
 print('SMS:', old, '->', new)
 assert new and new != old and new.startswith('17.'), 'versiya almashmadi'
 shot('08-tayyor')
-tap('Yopish', wait=3, must=True)
+go('Yopish', 3)
 
 # Yangi o'rnatish: MROS Notes
 back(3)
 tap('Ilovalar', wait=3)
-tap('MROS Notes: O', wait=6, must=True)
+go('MROS Notes: O', 6)
 for _ in range(40):
     if find('Tayyor'):
         break
     tap('Install', 'Update', tries=1, wait=5)
 assert version('com.liquid.notes'), 'Notes o\'rnatilmadi'
 print('Notes:', version('com.liquid.notes'))
-tap('Yopish', wait=3, must=True)
+go('Yopish', 3)
 
 # Yopiq repo: yuklab bo'lmasligi tushuntiriladi
 tap('MTM hisobot: Yopiq', wait=5) or scroll_to('MTM hisobot: Yopiq') and tap('MTM hisobot: Yopiq', wait=5)
-assert find('Hali yuklab bo'), 'yopiq ilova izohi chiqmadi'
+need('Hali yuklab bo', 'yopiq ilova izohi chiqmadi')
 shot('09-yopiq')
 back(3)
 
 # Qidiruv, sozlamalar, qora mavzu
-tap('Ilova qidirish', wait=4, must=True)
+go('Ilova qidirish', 4)
 sh('input', 'text', 'klav')
 time.sleep(3)
 assert find('MROS Klaviatura') and not find('MTM hisobot'), 'qidiruv ishlamadi'
@@ -86,15 +105,15 @@ back(2)
 if not find('Yangilash'):
     back(2)
 tap('Ilovalar', wait=3)
-tap('Sozlamalar', wait=4, must=True)
+go('Sozlamalar', 4)
 shot('11-sozlamalar')
-tap('Qora', wait=4, must=True)
+go('Qora', 4)
 back(3)
 shot('12-qora-ilovalar')
 tap('Yangilash', wait=4)
 shot('13-qora-yangilash')
 tap('Top', wait=4)
 shot('14-qora-top')
-tap('MROS Klaviatura sahifasi', wait=8, must=True)
+go('MROS Klaviatura sahifasi', 8)
 shot('15-qora-ilova')
 print('HAMMASI OTDI')

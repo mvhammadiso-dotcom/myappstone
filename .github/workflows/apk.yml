@@ -101,7 +101,7 @@ jobs:
           timeout 20 adb logcat -d -b crash | tail -60 || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A screenshots
+          mkdir -p screenshots; git add -A screenshots
           git diff --cached --quiet && exit 0
           git commit -q -m "Do'kon rasmlari yangilandi"
           for i in 1 2 3; do git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH" && exit 0; sleep $((i * 3)); done
