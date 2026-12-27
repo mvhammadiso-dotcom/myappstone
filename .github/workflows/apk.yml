@@ -1,0 +1,124 @@
+name: Mr App Stone
+
+# Har push'da yig'adi va sinaydi. main branch'da imzo kaliti (Secrets) bo'lsa yangi reliz chiqaradi.
+on:
+  push:
+    paths-ignore: ['xatolar.txt', 'screenshots/**', 'README.md', '.github/workflows/kamchilik.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stone-${{ github.ref }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+
+      # Doimiy kalit Secrets'da: STONE_KEYSTORE_B64 va STONE_KEYSTORE_PASS. Bo'lmasa faqat sinov uchun vaqtinchalik kalit.
+      - name: Imzo kaliti
+        id: key
+        env:
+          B64: ${{ secrets.STONE_KEYSTORE_B64 }}
+          PASS: ${{ secrets.STONE_KEYSTORE_PASS }}
+        run: |
+          K="$RUNNER_TEMP/stone.p12"
+          if [ -n "$B64" ] && [ -n "$PASS" ]; then
+            echo "$B64" | base64 -d > "$K"; echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            PASS=sinov-uchun
+            keytool -genkeypair -keystore "$K" -storetype PKCS12 -storepass $PASS -alias stone -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Sinov"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Imzo kaliti yo'q: APK faqat sinov uchun, reliz chiqmaydi"
+          fi
+          echo "STONE_KEYSTORE=$K" >> "$GITHUB_ENV"; echo "STONE_KEYSTORE_PASS=$PASS" >> "$GITHUB_ENV"
+
+      - name: Yig'ish va testlar
+        run: gradle :app:testReleaseUnitTest :app:assembleRelease --stacktrace
+
+      - run: cp app/build/outputs/apk/release/app-release.apk Mr-App-Stone.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: Mr-App-Stone.apk }
+
+  sinov:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - name: Emulator (Android 17)
+        run: |
+          # emulatorga joy: vaqtinchalik mashinadagi keraksiz paketlar va yig'ish qoldiqlari
+          pkill -f GradleDaemon || true; sleep 3
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift "$ANDROID_HOME/ndk" app/build ~/.gradle || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          IMG="system-images;android-37.0;google_apis;x86_64"
+          (yes || true) | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "emulator" "$IMG" > /dev/null
+          echo no | avdmanager create avd -f -n a17 -k "$IMG" -d pixel_7
+          AVD="$ANDROID_AVD_HOME/a17.avd/config.ini"
+          sed -i '/^hw.ramSize/d;/^hw.keyboard=/d;/^disk.dataPartition.size/d' "$AVD"
+          printf 'hw.ramSize=4096\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "$AVD"
+          df -h ~ | tail -1; ls -l /dev/kvm
+          nohup emulator -avd a17 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
+          EMU=$!
+          for i in $(seq 1 150); do
+            kill -0 $EMU 2>/dev/null || { echo "::error::Emulator yopilib qoldi"; tail -60 /tmp/emu.log; exit 1; }
+            [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            [ "$i" = 150 ] && { echo "::error::Emulator yonmadi"; tail -60 /tmp/emu.log; exit 1; }
+            sleep 3
+          done
+          # tizim yuklanib bo'lguncha kutiladi (yuk kamayishi)
+          for i in $(seq 1 30); do [ "$(adb shell cat /proc/loadavg | cut -d. -f1)" -lt 6 ] && break; sleep 5; done
+          sleep 15; adb shell input keyevent 82; adb shell svc power stayon true
+
+      - name: Do'konni haqiqiy ilovalar bilan sinash
+        run: |
+          pip install --quiet --break-system-packages pillow
+          python3 -u .github/rasmlar/sahna.py
+
+      - name: Rasmlarni saqlash
+        if: always()
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          timeout 20 adb logcat -d -b crash | tail -60 || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A screenshots
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Do'kon rasmlari yangilandi"
+          for i in 1 2 3; do git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH" && exit 0; sleep $((i * 3)); done
+          exit 1
+
+  reliz:
+    needs: [apk, sinov]
+    if: github.ref_name == github.event.repository.default_branch && needs.apk.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          . ./version.properties
+          N=$(( GITHUB_RUN_NUMBER - base )); [ "$N" -lt 0 ] && N=0
+          V="$major.$minor.$N"
+          gh release create "v$V" Mr-App-Stone.apk --title "Mr App Stone $V" --notes-file YANGILIK.md --target "$GITHUB_SHA"
