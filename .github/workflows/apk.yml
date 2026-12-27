@@ -3,6 +3,7 @@ name: Mr App Stone
 # Har push'da yig'adi va sinaydi. main branch'da imzo kaliti (Secrets) bo'lsa yangi reliz chiqaradi.
 on:
   push:
+    branches: [main]
     paths-ignore: ['xatolar.txt', 'screenshots/**', 'README.md', '.github/workflows/kamchilik.yml']
   workflow_dispatch:
 
