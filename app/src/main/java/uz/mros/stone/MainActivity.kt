@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Tezlik.start(this)
         val store = Store.get(this)
         tab.intValue = savedInstanceState?.getInt("tab") ?: intent.getIntExtra("tab", 0)
         intent.getStringExtra("sheet")?.let { if (savedInstanceState == null) store.sheet = it }

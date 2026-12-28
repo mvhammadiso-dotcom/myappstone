@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 
 // MROS Notes ilovasidagi Liquid Glass moduli: orqa fon xiralashadi va qirralarda linza kabi egiladi.
 
-val glassSupported: Boolean get() = Build.VERSION.SDK_INT >= 31
+val glassSupported: Boolean get() = Build.VERSION.SDK_INT >= 31 && Tezlik.daraja < 2
 
 @Stable
 class Backdrop internal constructor(val layer: GraphicsLayer) {
@@ -224,7 +224,7 @@ fun BackdropLayer(
     var size by remember { mutableStateOf(IntSize.Zero) }
     val me = remember { BoundsHolder() }
     var placed by remember { mutableIntStateOf(0) }
-    val wantsLens = lensCorner != null
+    val wantsLens = lensCorner != null && Tezlik.daraja == 0
     val shader: Any? = remember(wantsLens) {
         if (wantsLens && Build.VERSION.SDK_INT >= 33) Api33.shader() else null
     }
