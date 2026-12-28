@@ -88,6 +88,13 @@ data class App(
 
     fun show(v: String) = Ver.shown(v, known?.split ?: false)
 
+    /** "8.6.2 dan 17.0.0 ga"; ko'rinishi bir xil bo'lsa (Android 17 dan past) faqat yangi versiya. */
+    fun change(from: String?, to: String): String {
+        val b = show(to)
+        val a = from?.let(::show)
+        return if (a == null || a == b) "Versiya $b" else "$a dan $b ga"
+    }
+
     private fun tone(value: Float): Long {
         val hue = ((repo.hashCode() % 360) + 360) % 360
         return android.graphics.Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.72f, value)).toLong() and 0xFFFFFFFF
@@ -118,6 +125,6 @@ object Ver {
      */
     fun shown(v: String, split: Boolean, sdk: Int = Build.VERSION.SDK_INT): String {
         val p = parts(v)
-        return if (!split || sdk >= 37 || p.first() < 17) v else "16.9.9 (${p.drop(1).dropWhile { it == 0 }.joinToString(".").ifEmpty { "0" }})"
+        return if (!split || sdk >= 37 || p.first() < 17) v else "16.9.9"
     }
 }

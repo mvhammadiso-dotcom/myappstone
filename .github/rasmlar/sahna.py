@@ -25,6 +25,12 @@ def need(text, why, limit=90):
     raise SystemExit(why)
 
 
+def hide_ime():
+    time.sleep(1)
+    if 'mInputShown=true' in sh('dumpsys', 'input_method'):
+        back(2)
+
+
 def go(text, wait=4):
     need(text, 'topilmadi: ' + text)
     tap(text, wait=wait, must=True)
@@ -42,6 +48,21 @@ for _ in range(30):  # emulator internetga ulanguncha
     time.sleep(3)
 begin(PKG, 'Mr-App-Stone.apk')
 start(wait=12)
+# Birinchi kirish: profil
+need('Tanishaylik', 'birinchi kirish oynasi ochilmadi')
+shot('00-tanishuv')
+go('Qiz', 1)
+go('Ism', 2)
+sh('input', 'text', 'Dilnoza')
+hide_ime()
+go('Familiya', 2)
+sh('input', 'text', 'Karimova')
+hide_ime()
+go('Tug‘ilgan yil', 2)
+sh('input', 'text', '2001')
+hide_ime()
+shot('00-tanishuv-2')
+go('Davom etish', 4)
 need('Mr App Stone', 'bosh oyna ochilmadi')
 shot('01-top')
 go('Ilovalar', 4)
@@ -66,6 +87,20 @@ sh('appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
 back(3)
 go('Yangilash', 1)
 shot('07-yuklash')
+# Android oynasida bekor qilinsa fayl saqlanadi: qayta yuklash so'ralmaydi
+need('Update this app?', 'Android tasdiqlash oynasi chiqmadi')
+go('Cancel', 4)
+need('O‘rnatish', 'yuklangan fayl saqlanmadi')
+shot('07-ornatish')
+# Chetiga bosilsa oyna yig'iladi, tugma "O'rnatish" bo'lib turadi
+go('Oynani yig‘ish', 3)
+assert not find('Oynani yig‘ish'), 'oyna yig\'ilmadi'
+sh('am', 'force-stop', PKG)
+start(wait=8)
+need('Mr App Stone', 'qayta ochilmadi')
+go('Ilovalar', 3)
+need('Xabarlar: O‘rnatish', 'qayta kirganda yuklangan fayl unutildi')
+go('Xabarlar: O‘rnatish', 3)
 for _ in range(40):
     if find('Tayyor'):
         break
@@ -79,10 +114,9 @@ new = version(SMS)
 print('SMS:', old, '->', new)
 assert new and new != old and new.startswith('17.'), 'versiya almashmadi'
 shot('08-tayyor')
-go('Yopish', 3)
+go('Oynani yig‘ish', 3)
 
 # Yangi o'rnatish: MROS Notes
-back(3)
 tap('Ilovalar', wait=3)
 go('MROS Notes: O', 6)
 for _ in range(40):
@@ -91,7 +125,7 @@ for _ in range(40):
     tap('Install', 'Update', tries=1, wait=5)
 assert version('com.liquid.notes'), 'Notes o\'rnatilmadi'
 print('Notes:', version('com.liquid.notes'))
-go('Yopish', 3)
+go('Oynani yig‘ish', 3)
 
 # Repolari yaqinda ochilgan ilovalar ham o'rnatiladigan bo'lishi kerak
 go('Ilovalar', 3)
@@ -104,8 +138,7 @@ for _ in range(40):
     tap('Install', 'Update', tries=1, wait=5)
 assert version('uz.mros.calendar'), 'Kalendar o\'rnatilmadi'
 print('Kalendar:', version('uz.mros.calendar'))
-go('Yopish', 3)
-back(3)
+go('Oynani yig‘ish', 3)
 
 # Qidiruv, sozlamalar, qora mavzu
 go('Ilova qidirish', 4)
@@ -116,12 +149,18 @@ shot('10-qidiruv')
 back(2)
 if not find('Yangilash'):
     back(2)
-tap('Ilovalar', wait=3)
+tap('Top', wait=3)
+go('Profil', 4)
+need('Dilnoza Karimova', 'profil saqlanmadi')
+shot('11-profil')
 go('Sozlamalar', 4)
 shot('11-sozlamalar')
 go('Qora mavzu', 4)
 shot('11-sozlamalar-qora')
 back(3)
+shot('11-profil-qora')
+back(3)
+tap('Ilovalar', wait=3)
 shot('12-qora-ilovalar')
 tap('Yangilash', wait=4)
 shot('13-qora-yangilash')
@@ -133,10 +172,12 @@ shot('15-qora-ilova')
 # Internet uzilib qaytsa, do'kon o'zi qayta tekshiradi
 back(3)
 go('Ilovalar', 3)
+go('Profil', 3)
 go('Sozlamalar', 4)
 sh('svc', 'wifi', 'disable'); sh('svc', 'data', 'disable')
 time.sleep(4)
 go('Hozir tekshirish', 4)
+back(3)
 back(3)
 need('Internet yo‘q', 'internet yo\'qligi aytilmadi')
 sh('svc', 'wifi', 'enable'); sh('svc', 'data', 'enable')

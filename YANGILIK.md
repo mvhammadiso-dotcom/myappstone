@@ -1,6 +1,7 @@
 Mr App Stone: barcha ilovalarimiz bitta joyda.
 
-- Ilovalarni ko'rish, o'rnatish va yangilash
-- Yuklashdan oldin har ilovaning haqiqiy ko'rinishlari
-- Hamma yangilanishni bitta tugma bilan o'rnatish
-- Oq va qora mavzu, yangi shisha kalitlar
+Yangi:
+- Profil: ism, familiya, yil va o'z rasmingiz yoki 3D odamcha
+- O'rnatish oynasi kichik: chetiga bossangiz yig'iladi, yuklash davom etadi
+- Yuklangan fayl saqlanadi: qayta kirganda faqat "O'rnatish" qoladi
+- Internet qaytganda ro'yxat o'zi yangilanadi

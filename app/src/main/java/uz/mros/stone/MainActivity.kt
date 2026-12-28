@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val store = Store.get(this)
         tab.intValue = savedInstanceState?.getInt("tab") ?: intent.getIntExtra("tab", 0)
+        intent.getStringExtra("sheet")?.let { if (savedInstanceState == null) store.sheet = it }
         warmUpGlass()
         setContent {
             val dark = when (store.theme) {
@@ -50,16 +51,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Store.get(this).visible = true
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(net)
     }
 
     override fun onStop() {
         super.onStop()
+        Store.get(this).visible = false
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(net)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        intent.getStringExtra("sheet")?.let { Store.get(this).sheet = it }
         if (intent.hasExtra("tab")) tab.intValue = intent.getIntExtra("tab", 0)
     }
 

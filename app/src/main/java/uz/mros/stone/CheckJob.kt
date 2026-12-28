@@ -61,6 +61,20 @@ class CheckJob : JobService() {
     }
 
     companion object {
+        /** Orqa fonda yuklab bo'lindi: bosilsa o'rnatish oynasi ochiladi. */
+        fun ready(context: Context, a: App) {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel("yangi", "Yangilanishlar", NotificationManager.IMPORTANCE_DEFAULT))
+            if (!nm.areNotificationsEnabled()) return
+            val open = Intent(context, MainActivity::class.java).putExtra("sheet", a.repo).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            nm.notify(
+                a.repo, 2,
+                Notification.Builder(context, "yangi").setSmallIcon(R.drawable.ic_note).setAutoCancel(true)
+                    .setContentTitle("${a.title} yuklandi").setContentText("O‘rnatish uchun bosing")
+                    .setContentIntent(PendingIntent.getActivity(context, a.repo.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build(),
+            )
+        }
+
         fun plan(context: Context, on: Boolean) {
             val js = context.getSystemService(JobScheduler::class.java)
             if (!on) return js.cancel(7)

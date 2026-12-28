@@ -28,7 +28,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
-enum class Step { WAIT, DOWNLOAD, VERIFY, INSTALL, DONE, FAILED }
+enum class Step { WAIT, DOWNLOAD, INSTALL, DONE, FAILED }
 
 data class Work(val step: Step, val progress: Float = 0f, val error: String = "", val from: String? = null, val to: String = "")
 
@@ -57,6 +57,28 @@ class Store private constructor(private val context: Context) {
         private set
     var hasToken by mutableStateOf(tokens.get().isNotEmpty())
         private set
+
+    /** Pastdan chiqib turgan o'rnatish oynasi: qaysi ilova uchun. */
+    var sheet by mutableStateOf<String?>(null)
+    /** Fayli yuklab bo'lingan, faqat o'rnatish qolgan ilovalar. */
+    private val loaded = mutableStateMapOf<String, Boolean>()
+    /** Do'kon ekranda turibdimi: orqa fonda Android o'rnatish oynasini ochishga ruxsat bermaydi. */
+    var visible = false
+
+    var profile by mutableStateOf(Profile.load(sp))
+        private set
+    /** Birinchi kirishdagi savollar ko'rsatilsinmi. */
+    var greet by mutableStateOf(profile == null && !sp.getBoolean("greeted", false))
+        private set
+
+    fun saveProfile(p: Profile?) {
+        if (p != null) {
+            profile = p
+            p.save(sp)
+        }
+        greet = false
+        sp.edit().putBoolean("greeted", true).apply()
+    }
 
     private val jobs = HashMap<String, Job>()
     private var queue: Job? = null
@@ -111,6 +133,9 @@ class Store private constructor(private val context: Context) {
             apps.addAll(sorted)
         }
         self = self.copy(release = releases[STORE_REPO], installed = installedVersion(context.packageName))
+        val wanted = (apps + self).filter { it.status == Status.UPDATE || it.status == Status.INSTALL }
+        for (a in apps + self) if (a in wanted && installer.ready(a) != null) loaded[a.repo] = true else loaded.remove(a.repo)
+        if (works.keys.none(::busy) && releases.isNotEmpty()) installer.clean(wanted)
     }
 
     /** GitHub'ni tekshiradi. force bo'lmasa 10 daqiqada bir martadan ko'p emas. */
@@ -215,6 +240,9 @@ class Store private constructor(private val context: Context) {
     /** Ruxsat berilgach o'rnatiladiganlar. */
     var asked: List<App> = emptyList()
 
+    /** Yuklangan, faqat o'rnatish qolgan. */
+    fun ready(repo: String) = loaded[repo] == true
+
     fun busy(repo: String) = works[repo]?.step.let { it != null && it != Step.DONE && it != Step.FAILED }
 
     /** Ilovalarni navbat bilan o'rnatadi. */
@@ -240,23 +268,37 @@ class Store private constructor(private val context: Context) {
             works[a.repo] = Work(step, p, err, a.installed, a.release?.version ?: "")
         }
         try {
-            set(Step.DOWNLOAD)
-            var last = 0f
-            val f = installer.download(a) { p ->
-                if (p - last >= 0.01f || p == 1f) {
-                    last = p
-                    scope.launch(Dispatchers.Main) { if (works[a.repo]?.step == Step.DOWNLOAD) set(Step.DOWNLOAD, p) }
+            val f = installer.ready(a) ?: run {
+                set(Step.DOWNLOAD)
+                var last = 0f
+                installer.download(a) { p ->
+                    if (p - last >= 0.01f || p == 1f) {
+                        last = p
+                        scope.launch(Dispatchers.Main) { if (works[a.repo]?.step == Step.DOWNLOAD) set(Step.DOWNLOAD, p) }
+                    }
                 }
             }
-            set(Step.VERIFY, 1f)
-            val pkg = installer.verify(a, f)
-            if (a.known == null && a.repo != STORE_REPO) sp.edit().putString("pkg:" + a.repo, pkg).apply()
+            if (!visible) { // orqa fonda yuklandi: qaytilganda "O'rnatish" tugmasi turadi
+                works.remove(a.repo)
+                CheckJob.ready(context, a)
+                return
+            }
             set(Step.INSTALL, 1f)
+            val pkg = try {
+                installer.verify(a, f)
+            } catch (e: InstallException) {
+                f.delete()
+                throw e
+            }
+            if (a.known == null && a.repo != STORE_REPO) sp.edit().putString("pkg:" + a.repo, pkg).apply()
             installer.install(f, pkg)
+            f.delete()
             set(Step.DONE, 1f)
         } catch (e: CancellationException) {
             works.remove(a.repo)
             throw e
+        } catch (e: AbortedException) {
+            works.remove(a.repo)
         } catch (e: InstallException) {
             set(Step.FAILED, err = e.message!!)
         } catch (e: HttpException) {

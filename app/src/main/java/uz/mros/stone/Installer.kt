@@ -17,16 +17,33 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
-class InstallException(message: String) : Exception(message)
+open class InstallException(message: String) : Exception(message)
+
+/** Foydalanuvchi Android oynasida "Bekor qilish"ni bosdi: fayl saqlanib turadi. */
+class AbortedException : InstallException("O‘rnatish bekor qilindi")
 
 class Installer(private val context: Context, private val github: Github, private val hasToken: () -> Boolean) {
     private val pm = context.packageManager
 
+    private val dir = File(context.filesDir, "apk")
+
+    private fun file(app: App) = File(dir, "${app.repo}-${app.release?.version}.apk")
+
+    /** Oldin to'liq yuklangan fayl: qayta yuklash shart emas. */
+    fun ready(app: App): File? = file(app).takeIf { app.release != null && it.exists() && (app.release.size <= 0 || it.length() == app.release.size) }
+
+    /** Kerak bo'lmay qolgan (o'rnatilgan yoki eskirgan) fayllarni o'chiradi. */
+    fun clean(keep: List<App>) {
+        val names = keep.map { file(it).name }.toSet()
+        dir.listFiles()?.forEach { if (it.name !in names) it.delete() }
+    }
+
     /** Yuklab oladi; progress 0..1. To'xtatilsa yarim fayl o'chiriladi. */
     suspend fun download(app: App, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val r = app.release ?: throw InstallException("Yuklash uchun fayl topilmadi")
-        val dir = File(context.cacheDir, "apk").apply { deleteRecursively(); mkdirs() }
-        val f = File(dir, "${app.repo}.apk")
+        dir.mkdirs()
+        val done0 = file(app)
+        val f = File(dir, done0.name + ".part")
         val c = if (hasToken() && r.apiUrl.isNotEmpty()) github.stream(r.apiUrl, "application/octet-stream", true) else github.stream(r.url)
         try {
             val total = if (r.size > 0) r.size else c.contentLengthLong
@@ -49,7 +66,8 @@ class Installer(private val context: Context, private val github: Github, privat
             }
             if (total > 0 && done != total) throw InstallException("Fayl to‘liq yuklanmadi, qayta urining")
             if (r.sha256.isNotEmpty() && hex(sha.digest()) != r.sha256) throw InstallException("Yuklangan fayl buzilgan, qayta urining")
-            f
+            if (!f.renameTo(done0)) throw InstallException("Faylni saqlab bo‘lmadi")
+            done0
         } catch (e: Exception) {
             f.delete()
             throw e
@@ -123,7 +141,6 @@ class Installer(private val context: Context, private val github: Github, privat
             throw e
         } finally {
             waiting.remove(id)
-            f.delete()
         }
     }
 
@@ -154,10 +171,10 @@ class InstallReceiver : BroadcastReceiver() {
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> wait?.complete(Unit)
+            PackageInstaller.STATUS_FAILURE_ABORTED -> wait?.completeExceptionally(AbortedException())
             else -> wait?.completeExceptionally(
                 InstallException(
                     when (st) {
-                        PackageInstaller.STATUS_FAILURE_ABORTED -> "O‘rnatish bekor qilindi"
                         PackageInstaller.STATUS_FAILURE_BLOCKED -> "Telefon o‘rnatishga ruxsat bermadi"
                         PackageInstaller.STATUS_FAILURE_CONFLICT -> "Telefondagi ilova bilan mos kelmadi. Avval uni o‘chirib ko‘ring"
                         PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Ilova bu telefonga mos emas"

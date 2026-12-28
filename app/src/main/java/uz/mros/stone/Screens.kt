@@ -97,8 +97,8 @@ class Nav(val stack: MutableList<Page>) {
     fun back() { stack.removeLastOrNull() }
 }
 
-private val top: Dp @Composable get() = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-private val bottom: Dp @Composable get() = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+internal val top: Dp @Composable get() = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+internal val bottom: Dp @Composable get() = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
 @Composable
 fun Root(store: Store, tab: MutableIntState, askNotifications: () -> Unit) {
@@ -107,8 +107,13 @@ fun Root(store: Store, tab: MutableIntState, askNotifications: () -> Unit) {
     val keep = rememberSaveableStateHolder()
     BackHandler(nav.stack.isNotEmpty() || tab.intValue != 0) { if (nav.stack.isNotEmpty()) nav.back() else tab.intValue = 0 }
     val page = nav.stack.lastOrNull() ?: Page("tab", index = tab.intValue)
+    if (store.greet) {
+        Box(Modifier.fillMaxSize().background(look.bg)) { ProfileForm(store, true) { } }
+        return
+    }
+    val under = rememberBackdrop()
     AnimatedContent(
-        page, Modifier.fillMaxSize().background(look.bg),
+        page, Modifier.fillMaxSize().then(if (store.sheet != null) Modifier.backdropSource(under) else Modifier).background(look.bg),
         transitionSpec = {
             if (initialState.kind == "tab" && targetState.kind == "tab") fadeIn(tween(160)) togetherWith fadeOut(tween(120))
             else (fadeIn(tween(220)) + scaleIn(spring(1f, 500f), .95f)) togetherWith (fadeOut(tween(160)) + scaleOut(tween(200), 1.02f))
@@ -120,7 +125,8 @@ fun Root(store: Store, tab: MutableIntState, askNotifications: () -> Unit) {
                 when (p.kind) {
                     "app" -> store.app(p.repo)?.let { AppPage(store, nav, it) }
                     "shots" -> store.app(p.repo)?.let { ShotsPage(store, nav, it, p.index) }
-                    "install" -> store.app(p.repo)?.let { InstallPage(store, nav, it, askNotifications) }
+                    "profile" -> ProfilePage(store, nav)
+                    "edit" -> ProfileForm(store, false) { nav.back() }
                     "search" -> SearchPage(store, nav)
                     "settings" -> SettingsPage(store, nav)
                     else -> TabPage(store, nav, tab, p.index)
@@ -128,6 +134,7 @@ fun Root(store: Store, tab: MutableIntState, askNotifications: () -> Unit) {
             }
         }
     }
+    InstallSheet(store, under, askNotifications)
 }
 
 // ---------- umumiy qismlar ----------
@@ -144,16 +151,16 @@ private fun action(store: Store, nav: Nav, app: App): () -> Unit {
     val c = LocalContext.current
     return {
         when {
-            store.busy(app.repo) -> nav.go(Page("install", app.repo))
+            store.busy(app.repo) -> store.sheet = app.repo
             app.status == Status.OPEN -> if (!store.open(app)) Toast.makeText(c, "Bu ilovani bosh ekrandan ochib bo‘lmaydi", Toast.LENGTH_SHORT).show()
             app.status == Status.LOCKED -> nav.go(Page("app", app.repo))
-            else -> begin(store, listOf(app)) { nav.go(Page("install", app.repo)) }
+            else -> begin(store, listOf(app)) { store.sheet = app.repo }
         }
     }
 }
 
 /** Ruxsat bo'lmasa o'rnatish oynasi ochiladi va u yerda so'raladi. */
-private fun begin(store: Store, list: List<App>, then: () -> Unit) {
+internal fun begin(store: Store, list: List<App>, then: () -> Unit) {
     if (store.canInstall()) store.install(list) else store.asked = list
     then()
 }
@@ -161,7 +168,7 @@ private fun begin(store: Store, list: List<App>, then: () -> Unit) {
 @Composable
 private fun label(store: Store, app: App): String {
     val w = store.works[app.repo]
-    return if (store.busy(app.repo) && w != null) { if (w.step == Step.DOWNLOAD) "${(w.progress * 100).toInt()}%" else "Kuting" } else word(app.status)
+    return if (store.busy(app.repo) && w != null) { if (w.step == Step.DOWNLOAD) "${(w.progress * 100).toInt()}%" else "Kuting" } else if (store.ready(app.repo)) "O‘rnatish" else word(app.status)
 }
 
 @Composable
@@ -205,6 +212,7 @@ private fun TabPage(store: Store, nav: Nav, tab: MutableIntState, index: Int) {
                 else -> UpdatesTab(store, nav)
             }
         }
+        MiniBar(store, backdrop)
         NavBar(store, nav, tab, index, backdrop)
     }
 }
@@ -244,7 +252,7 @@ private fun BoxScope.NavBar(store: Store, nav: Nav, tab: MutableIntState, index:
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TopTab(store: Store, nav: Nav) {
-    Title("Mr App Stone")
+    Title("Mr App Stone") { ProfileButton(store, nav) }
     Trouble(store)
     val order = listOf("mros", "kb", "sms", "cal", "mrgram", "notes", "mtm")
     val top = store.apps.filter { it.known != null }.sortedBy { (if (it.status == Status.LOCKED) 100 else 0) + order.indexOf(it.known!!.id) }.take(5)
@@ -294,7 +302,7 @@ private fun Modifier.wrap() = wrapContentSize(Alignment.TopStart, unbounded = tr
 
 @Composable
 private fun AppsTab(store: Store, nav: Nav) {
-    Title("Ilovalar") { RoundGlass(Ic.GEAR, "Sozlamalar", null, tint = LocalLook.current.pill) { nav.go(Page("settings")) } }
+    Title("Ilovalar") { ProfileButton(store, nav) }
     Trouble(store)
     AppList(store, nav, store.apps)
 }
@@ -328,7 +336,7 @@ private fun UpdatesTab(store: Store, nav: Nav) {
     val look = LocalLook.current
     val up = store.updates
     Title("Yangilash") {
-        if (up.isNotEmpty()) BigButton("Hammasi, ${up.size} ta", height = 44.dp, modifier = Modifier) { begin(store, up) { nav.go(Page("install", up.first().repo)) } }
+        if (up.isNotEmpty()) BigButton("Hammasi, ${up.size} ta", height = 44.dp, modifier = Modifier) { begin(store, up) { store.sheet = up.first().repo } }
         else BigButton(if (store.loading) "Kuting" else "Tekshirish", height = 44.dp, bg = look.pill, ink = look.accent) { store.refresh(true) }
     }
     Trouble(store)
@@ -354,7 +362,7 @@ private fun App.versionLine(): String {
     val now = installed
     val next = release?.version
     return when (status) {
-        Status.UPDATE -> "${show(now!!)} dan ${show(next!!)} ga"
+        Status.UPDATE -> change(now, next!!)
         Status.OPEN -> show(now!!) + if (next != null) ", eng yangisi" else ""
         Status.INSTALL -> show(next!!)
         Status.LOCKED -> "Hali yuklab bo‘lmaydi"
@@ -521,117 +529,20 @@ private fun ShotsPage(store: Store, nav: Nav, app: App, start: Int) {
     }
 }
 
-// ---------- o'rnatish ----------
-
-@Composable
-private fun InstallPage(store: Store, nav: Nav, app: App, askNotifications: () -> Unit) {
-    val look = LocalLook.current
-    val context = LocalContext.current
-    val backdrop = rememberBackdrop()
-    val work = store.works[app.repo]
-    val allowed = remember(work) { store.canInstall() }
-    var waiting by rememberSaveable { mutableStateOf(false) }
-    // Ruxsat berib qaytilganda o'zi davom etadi
-    LifecycleResumeEffect(app.repo) {
-        if (waiting && store.canInstall()) {
-            waiting = false
-            store.install(store.asked.ifEmpty { listOf(app) })
-            store.asked = emptyList()
-        }
-        onPauseOrDispose { }
-    }
-    LaunchedEffect(work?.step) { if (work?.step == Step.DONE) askNotifications() }
-    // Navbatdagi keyingi ilovaga o'tadi
-    val next = store.works.entries.firstOrNull { (k, v) -> k != app.repo && v.step in listOf(Step.DOWNLOAD, Step.VERIFY, Step.INSTALL) }?.key
-    LaunchedEffect(next, work?.step) { if (next != null && work?.step == Step.DONE) { nav.back(); nav.go(Page("install", next)) } }
-    val close = { store.clear(app.repo); nav.back() }
-    Box(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxSize().backdropSource(backdrop).background(look.bg)) {
-            Box(Modifier.fillMaxWidth().height(maxHeight * .66f).background(Brush.linearGradient(listOf(Color(app.from), Color(app.to)))), contentAlignment = Alignment.TopCenter) {
-                val pic = app.pics(look.dark).firstOrNull()
-                if (pic != null) Box(Modifier.padding(top = top + 30.dp).wrap()) { Shot(pic, 250.dp, null, frame = 6.dp) }
-                else AppIcon(app, 150.dp, Modifier.padding(top = top + 90.dp))
-            }
-        }
-        RoundGlass(Ic.CLOSE, "Yopish", backdrop, Modifier.align(Alignment.TopEnd).padding(top = top + 14.dp, end = 16.dp), Color(0x2EFFFFFF), Color.White, close)
-        Glass(Modifier.align(Alignment.BottomCenter).padding(16.dp, 0.dp, 16.dp, bottom + 14.dp).widthIn(max = 520.dp).fillMaxWidth(), 38.dp, backdrop, look.sheet, 18.dp) {
-            Column(Modifier.fillMaxWidth().padding(24.dp), Arrangement.spacedBy(20.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(app, 72.dp)
-                    Column {
-                        T(app.title, 21, weight = 700, lines = 1)
-                        val to = work?.to?.takeIf { it.isNotEmpty() } ?: app.release?.version ?: app.installed ?: ""
-                        val from = if (work != null) work.from else app.installed
-                        T(if (from != null && from != to) "${app.show(from)} dan ${app.show(to)} ga" else app.show(to), 15, Modifier.padding(top = 4.dp), color = look.soft, lines = 1)
-                    }
-                }
-                when {
-                    work == null && !allowed -> {
-                        T("Birinchi marta ruxsat kerak", 17, weight = 600)
-                        T("Android sozlamalari ochiladi. U yerda Mr App Stone uchun ilova o‘rnatishga ruxsat bering va orqaga qayting.", 16, color = look.soft, lead = 1.45f)
-                        BigButton("Ruxsat berish", Modifier.fillMaxWidth()) {
-                            waiting = true
-                            context.startActivity(store.installPermission())
-                        }
-                    }
-                    work == null && app.status == Status.OPEN || work?.step == Step.DONE -> {
-                        T("Tayyor", 32, weight = 700)
-                        BigButton("Ochish", Modifier.fillMaxWidth()) { if (store.open(app)) close() else Toast.makeText(context, "Bu ilovani bosh ekrandan ochib bo‘lmaydi", Toast.LENGTH_SHORT).show() }
-                        BigButton("Yopish", Modifier.fillMaxWidth(), look.pill, look.ink, onClick = close)
-                    }
-                    work == null || work.step == Step.FAILED -> {
-                        T(if (work == null) "To‘xtatildi" else work.error, 17, weight = 600)
-                        BigButton("Qayta urinish", Modifier.fillMaxWidth()) { store.install(listOf(app)) }
-                        BigButton("Yopish", Modifier.fillMaxWidth(), look.pill, look.ink, onClick = close)
-                    }
-                    else -> Progress(work) { store.stop(app.repo) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ColumnScope.Progress(w: Work, stop: () -> Unit) {
-    val look = LocalLook.current
-    val p by animateFloatAsState(w.progress, tween(200), label = "yuklash")
-    Column {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
-            T(when (w.step) { Step.WAIT -> "Navbatda"; Step.DOWNLOAD -> "Yuklanmoqda"; Step.VERIFY -> "Tekshirilmoqda"; else -> "O‘rnatilmoqda" }, 16, weight = 600)
-            T("${(w.progress * 100).toInt()}%", 32, weight = 700)
-        }
-        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(look.track)) {
-            Box(Modifier.fillMaxWidth(p.coerceIn(0f, 1f)).height(10.dp).clip(RoundedCornerShape(5.dp)).background(look.accent))
-        }
-    }
-    val n = w.step.ordinal
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf("Yangi versiya topildi" to 0, "Fayl yuklanmoqda" to 1, "Imzo tekshiriladi" to 2, "Telefonga o‘rnatiladi" to 3).forEach { (t, i) ->
-            val done = i == 0 || i < n
-            val now = i == n && i > 0
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp)).background(if (done || now) look.accent else look.track), contentAlignment = Alignment.Center) {
-                    if (done) Glyph(Ic.OK, 15.dp, 3f, look.onAccent)
-                    else Box(Modifier.size(if (now) 10.dp else 20.dp).clip(RoundedCornerShape(10.dp)).background(if (look.dark) Color(0xFF1C1C1F) else Color.White))
-                }
-                T(t, 16, weight = if (now) 600 else 400, color = if (done || now) look.ink else look.soft)
-            }
-        }
-    }
-    BigButton("To‘xtatish", Modifier.fillMaxWidth(), look.pill, look.ink, onClick = stop)
-}
-
 // ---------- qidiruv ----------
 
 @Composable
-private fun Field(value: String, hint: String, modifier: Modifier = Modifier, secret: Boolean = false, focus: FocusRequester? = null, onChange: (String) -> Unit) {
+internal fun Field(value: String, hint: String, modifier: Modifier = Modifier, secret: Boolean = false, number: Boolean = false, names: Boolean = false, focus: FocusRequester? = null, onChange: (String) -> Unit) {
     val look = LocalLook.current
     BasicTextField(
         value, onChange, modifier.heightIn(min = 50.dp).clip(RoundedCornerShape(25.dp)).background(look.pill).padding(horizontal = 18.dp, vertical = 14.dp)
             .then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics { contentDescription = hint },
         textStyle = TextStyle(color = look.ink, fontSize = 17.sp, fontFamily = Inter), singleLine = true, cursorBrush = SolidColor(look.accent),
         visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        keyboardOptions = if (secret) KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false) else KeyboardOptions.Default,
+        keyboardOptions = if (secret) KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+        else if (number) KeyboardOptions(keyboardType = KeyboardType.Number)
+        else if (names) KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words)
+        else KeyboardOptions.Default,
         decorationBox = { inner -> Box { if (value.isEmpty()) T(hint, 17, color = look.soft, lines = 1); inner() } },
     )
 }
@@ -682,7 +593,7 @@ private fun SettingsPage(store: Store, nav: Nav) {
         BigButton(
             if (self.status == Status.UPDATE) "Do‘konni ${self.show(self.release!!.version)} ga yangilash" else if (store.loading) "Tekshirilmoqda" else "Hozir tekshirish",
             Modifier.fillMaxWidth(), look.pill, look.accent,
-        ) { if (self.status == Status.UPDATE) begin(store, listOf(self)) { nav.go(Page("install", self.repo)) } else store.refresh(true) }
+        ) { if (self.status == Status.UPDATE) begin(store, listOf(self)) { store.sheet = self.repo } else store.refresh(true) }
 
         Head("GitHub kaliti")
         T(
@@ -711,7 +622,7 @@ private fun SettingsPage(store: Store, nav: Nav) {
 }
 
 @Composable
-private fun Head(t: String) = T(t, 20, Modifier.padding(top = 12.dp).semantics { heading() }, 700)
+internal fun Head(t: String) = T(t, 20, Modifier.padding(top = 12.dp).semantics { heading() }, 700)
 
 /** Matnli qator va shisha kalit: qatorning istalgan joyi bosiladi. */
 @Composable

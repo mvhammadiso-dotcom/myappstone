@@ -16,9 +16,9 @@ class ParseTest {
 
     @Test fun korinish() {
         assertEquals("17.0.1", Ver.shown("17.0.1", true, 37))
-        assertEquals("16.9.9 (1)", Ver.shown("17.0.1", true, 36))
-        assertEquals("16.9.9 (0)", Ver.shown("17.0.0", true, 36))
-        assertEquals("16.9.9 (1.0)", Ver.shown("17.1.0", true, 36))
+        assertEquals("16.9.9", Ver.shown("17.0.1", true, 36))
+        assertEquals("16.9.9", Ver.shown("17.0.0", true, 36))
+        assertEquals("16.9.9", Ver.shown("17.1.0", true, 36))
         assertEquals("27.1.0", Ver.shown("27.1.0", false, 36))
         assertEquals("4.0.7", Ver.shown("4.0.7", true, 34))
     }
