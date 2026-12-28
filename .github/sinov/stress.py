@@ -97,5 +97,14 @@ for n, b in seen.values():
 if anr:
     i = log.find('ANR in ' + pkg)
     print('--- qotish\n' + log[i - 200:i + 1500])
+    # Qotgan paytda asosiy oqim qaysi kodda turgani
+    adb('root'); time.sleep(3)
+    for name in sh('ls /data/anr').split()[:12]:
+        tr = sh(f'cat /data/anr/{name}')
+        if f'Cmd line: {pkg}' not in tr:
+            continue
+        tr = tr[tr.index(f'Cmd line: {pkg}'):]
+        i = tr.find('"main"')
+        print('--- asosiy oqim', name, '\n' + '\n'.join(l for l in tr[i:i + 6000].split('\n\n')[0].split('\n') if not l.startswith('  | '))[:2500])
 own = [l for l in log.split('\n') if re.match(r'E/', l) and pkg.split('.')[-1] in l.lower()]
 print('--- xato yozuvlari\n' + '\n'.join(dict.fromkeys(own[:12])))
