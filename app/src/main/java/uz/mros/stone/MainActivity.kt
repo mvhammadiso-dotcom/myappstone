@@ -2,6 +2,8 @@ package uz.mros.stone
 
 import android.Manifest
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -40,6 +42,20 @@ class MainActivity : ComponentActivity() {
         }
         if (store.autoCheck) CheckJob.plan(this, true)
         window.decorView.post { AppNotice.updated(this, null) }
+    }
+
+    private val net = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = Store.get(applicationContext).online()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(net)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(net)
     }
 
     override fun onNewIntent(intent: Intent) {

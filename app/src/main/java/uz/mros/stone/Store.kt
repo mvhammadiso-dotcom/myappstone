@@ -122,6 +122,15 @@ class Store private constructor(private val context: Context) {
         scope.launch { check() }
     }
 
+    /** Internet qaytdi: oxirgi tekshirish shu sabab yiqilgan bo'lsa, o'zi qayta tekshiradi. */
+    fun online() {
+        scope.launch {
+            kotlinx.coroutines.delay(1_000)
+            while (loading) kotlinx.coroutines.delay(300)
+            if (trouble == NO_NET) check()
+        }
+    }
+
     suspend fun check() {
         if (loading) return
         loading = true
@@ -149,7 +158,7 @@ class Store private constructor(private val context: Context) {
         } catch (e: HttpException) {
             problem = if (e.code == 401) "GitHub kaliti eskirgan yoki noto‘g‘ri. Sozlamalarda yangilang" else "GitHub javob bermadi (${e.code})"
         } catch (e: IOException) {
-            return@coroutineScope Triple(null, out, "Internet yo‘q. Oxirgi ma’lumot ko‘rsatilyapti")
+            return@coroutineScope Triple(null, out, NO_NET)
         } catch (e: org.json.JSONException) {
             problem = "GitHub javobi tushunarsiz"
         }
@@ -281,6 +290,7 @@ class Store private constructor(private val context: Context) {
     }
 
     companion object {
+        private const val NO_NET = "Internet yo‘q. Oxirgi ma’lumot ko‘rsatilyapti"
         @Volatile
         private var one: Store? = null
 

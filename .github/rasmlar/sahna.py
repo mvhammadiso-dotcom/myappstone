@@ -36,6 +36,10 @@ adb('install', '-r', 'eski.apk', check=True, timeout=300)
 old = version(SMS)
 print('eski SMS:', old)
 
+for _ in range(30):  # emulator internetga ulanguncha
+    if 'VALIDATED' in sh('sh', '-c', 'dumpsys connectivity | grep "NetworkAgentInfo"'):
+        break
+    time.sleep(3)
 begin(PKG, 'Mr-App-Stone.apk')
 start(wait=12)
 need('Mr App Stone', 'bosh oyna ochilmadi')
@@ -125,4 +129,21 @@ tap('Top', wait=4)
 shot('14-qora-top')
 go('MROS Klaviatura', 8)
 shot('15-qora-ilova')
+
+# Internet uzilib qaytsa, do'kon o'zi qayta tekshiradi
+back(3)
+go('Ilovalar', 3)
+go('Sozlamalar', 4)
+sh('svc', 'wifi', 'disable'); sh('svc', 'data', 'disable')
+time.sleep(4)
+go('Hozir tekshirish', 4)
+back(3)
+need('Internet yo‘q', 'internet yo\'qligi aytilmadi')
+sh('svc', 'wifi', 'enable'); sh('svc', 'data', 'enable')
+for _ in range(45):
+    time.sleep(2)
+    if find('Ilovalar') and not find('Internet yo‘q'):
+        break
+else:
+    raise SystemExit('internet qaytgach o\'zi tekshirmadi')
 print('HAMMASI OTDI')
