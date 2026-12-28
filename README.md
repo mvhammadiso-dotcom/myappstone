@@ -9,4 +9,4 @@ Barcha ilovalarimiz uchun Android do'kon: ko'rish, o'rnatish va yangilash.
 
 ## Reliz chiqarish
 
-Imzo kaliti repoda saqlanmaydi. Repo sozlamalari, Secrets and variables, Actions bo'limida ikkita sir kerak: `STONE_KEYSTORE_B64` (kalit faylining base64 matni) va `STONE_KEYSTORE_PASS`. Shundan keyin `main` ga har push yangi versiya chiqaradi (17.0.0, 17.0.1, ...).
+Imzo kaliti repoda saqlanmaydi. Repo sozlamalari, Secrets and variables, Actions bo'limida bitta sir kerak: `STONE_KALIT` (342 belgi). Shundan keyin `main` ga har push yangi versiya chiqaradi (17.0.0, 17.0.1, ...).
