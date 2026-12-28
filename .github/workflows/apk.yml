@@ -26,24 +26,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.14.3' }
 
-      # Doimiy kalit Secrets'da: STONE_KEYSTORE_B64 va STONE_KEYSTORE_PASS. Bo'lmasa faqat sinov uchun vaqtinchalik kalit.
+      # Doimiy kalit Secrets'da: STONE_KALIT (342 belgi). Bo'lmasa faqat sinov uchun vaqtinchalik kalit.
       - name: Imzo kaliti
         id: key
         env:
-          B64: ${{ secrets.STONE_KEYSTORE_B64 }}
-          PASS: ${{ secrets.STONE_KEYSTORE_PASS }}
+          STONE_KALIT: ${{ secrets.STONE_KALIT }}
         run: |
-          K="$RUNNER_TEMP/stone.p12"
-          if [ -n "$B64" ] && [ -n "$PASS" ]; then
-            printf '%s' "$B64" | tr -d '[:space:]' | base64 -d > "$K" 2>/dev/null || true
-            PASS=$(printf '%s' "$PASS" | tr -d '[:space:]'); echo "::add-mask::$PASS"
-            if ! keytool -list -keystore "$K" -storepass "$PASS" -alias stone > /dev/null 2>&1; then
-              echo "::error::Imzo kaliti ochilmadi: STONE_KEYSTORE_B64 to'liq nusxalanmagan yoki STONE_KEYSTORE_PASS noto'g'ri (hozir $(printf '%s' "$B64" | tr -d '[:space:]' | wc -c) belgi)"; exit 1
-            fi
-            echo "signed=true" >> "$GITHUB_OUTPUT"
+          K="$RUNNER_TEMP/stone.p12"; PASS=$(openssl rand -hex 16); echo "::add-mask::$PASS"
+          if [ -n "$STONE_KALIT" ]; then
+            python3 .github/kalit.py .github/stone-sertifikat.pem "$RUNNER_TEMP/k.pem"
+            openssl pkcs12 -export -name stone -inkey "$RUNNER_TEMP/k.pem" -in .github/stone-sertifikat.pem -out "$K" -passout "pass:$PASS"
+            rm -f "$RUNNER_TEMP/k.pem"; echo "signed=true" >> "$GITHUB_OUTPUT"
           else
-            PASS=sinov-uchun
-            keytool -genkeypair -keystore "$K" -storetype PKCS12 -storepass $PASS -alias stone -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Sinov"
+            keytool -genkeypair -keystore "$K" -storetype PKCS12 -storepass "$PASS" -alias stone -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Sinov"
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::warning::Imzo kaliti yo'q: APK faqat sinov uchun, reliz chiqmaydi"
           fi
