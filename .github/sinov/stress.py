@@ -70,10 +70,11 @@ for i, (name, font, night, land, kill) in enumerate(ROUNDS):
     pic(f'{i}-{name}')
     if not i:
         # Hech narsa qilinmayotganda ilova qayta chizmasligi kerak: aks holda telefon qiziydi va qotadi
-        time.sleep(14)
-        sh(f'dumpsys gfxinfo {pkg} reset')
-        time.sleep(10)
-        print('TINCH HOLAT 10 s:', frames()[0], 'kadr')
+        for w in (14, 25):  # ikkinchisi: rasmlar yuklanib bo'lgach
+            time.sleep(w)
+            sh(f'dumpsys gfxinfo {pkg} reset')
+            time.sleep(10)
+            print('TINCH HOLAT 10 s:', frames()[0], 'kadr')
         sh(f'dumpsys gfxinfo {pkg} reset')
         for k in range(12):
             sh(f'input swipe 540 {1500 if k % 2 else 700} 540 {700 if k % 2 else 1500} 250')
