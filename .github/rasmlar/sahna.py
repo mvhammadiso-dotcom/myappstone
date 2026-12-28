@@ -22,6 +22,7 @@ def need(text, why, limit=90):
     print(why, '| ekranda:', ' | '.join((n.get('text') or n.get('content-desc') or '') for n in nodes())[:1500])
     print('oldinda:', sh('sh', '-c', 'dumpsys window | grep mCurrentFocus'))
     shot('xato')
+    print('tarmoq:', sh('sh', '-c', 'curl -sS -m 15 -o /dev/null -w "%{http_code}" https://api.github.com/zen; dumpsys connectivity | grep NetworkAgentInfo | head -3')[:600])
     raise SystemExit(why)
 
 

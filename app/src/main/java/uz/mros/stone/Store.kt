@@ -156,6 +156,21 @@ class Store private constructor(private val context: Context) {
         }
     }
 
+    val offline: Boolean get() = trouble == NO_NET
+
+    /** Tarmoq "ulandi" desa ham internet bir oz kechikishi mumkin: ochiq turganda oralab qayta urinadi. */
+    private var retry: kotlinx.coroutines.Job? = null
+    private fun retryLater(step: Int = 0) {
+        retry?.cancel()
+        retry = scope.launch {
+            kotlinx.coroutines.delay(RETRY.getOrElse(step) { RETRY.last() })
+            if (!offline || !visible) return@launch
+            tries = step + 1
+            scope.launch { check() }
+        }
+    }
+    private var tries = 0
+
     suspend fun check() {
         if (loading) return
         loading = true
@@ -169,6 +184,7 @@ class Store private constructor(private val context: Context) {
             rebuild()
         } finally {
             loading = false
+            if (!offline) tries = 0 else if (visible) retryLater(tries)
         }
     }
 
@@ -332,6 +348,7 @@ class Store private constructor(private val context: Context) {
     }
 
     companion object {
+        private val RETRY = longArrayOf(5_000, 10_000, 20_000, 40_000, 60_000).toList()
         private const val NO_NET = "Internet yo‘q. Oxirgi ma’lumot ko‘rsatilyapti"
         @Volatile
         private var one: Store? = null

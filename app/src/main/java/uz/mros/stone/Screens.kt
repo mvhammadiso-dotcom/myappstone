@@ -168,7 +168,7 @@ internal fun begin(store: Store, list: List<App>, then: () -> Unit) {
 @Composable
 private fun label(store: Store, app: App): String {
     val w = store.works[app.repo]
-    return if (store.busy(app.repo) && w != null) { if (w.step == Step.DOWNLOAD) "${(w.progress * 100).toInt()}%" else "Kuting" } else if (store.ready(app.repo)) "O‘rnatish" else word(app.status)
+    return if (store.busy(app.repo) && w != null) { if (w.step == Step.DOWNLOAD) "${(w.progress * 100).toInt()}%" else "Kuting" } else if (store.ready(app.repo)) "O‘rnatish" else if (app.status == Status.LOCKED && store.offline) "Kutilmoqda" else word(app.status)
 }
 
 @Composable
