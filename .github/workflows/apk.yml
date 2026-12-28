@@ -105,8 +105,8 @@ jobs:
           mkdir -p screenshots; git add -A screenshots
           git diff --cached --quiet && exit 0
           git commit -q -m "Do'kon rasmlari yangilandi"
-          for i in 1 2 3; do git pull -q --rebase origin "$BRANCH" && git push -q origin "HEAD:$BRANCH" && exit 0; sleep $((i * 3)); done
-          exit 1
+          for i in 1 2 3; do git pull -q --rebase -X theirs origin "$BRANCH" && git push -q origin "HEAD:$BRANCH" && exit 0; git rebase --abort 2>/dev/null || true; sleep $((i * 3)); done
+          echo "::warning::Rasmlar saqlanmadi, relizga ta'siri yo'q"
 
   reliz:
     needs: [apk, sinov]
