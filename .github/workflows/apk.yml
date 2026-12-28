@@ -4,7 +4,7 @@ name: Mr App Stone
 on:
   push:
     branches: [main]
-    paths-ignore: ['xatolar.txt', 'screenshots/**', 'README.md', '.github/workflows/kamchilik.yml']
+    paths-ignore: ['xatolar.txt', 'screenshots/**', 'README.md', '.github/workflows/kamchilik.yml', '.github/workflows/stress.yml', '.github/sinov/**']
   workflow_dispatch:
 
 permissions:
