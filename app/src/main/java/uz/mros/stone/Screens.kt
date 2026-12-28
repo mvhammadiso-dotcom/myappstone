@@ -1,5 +1,8 @@
 package uz.mros.stone
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import android.app.Activity
 import android.content.Intent
 import android.widget.Toast
@@ -666,25 +669,14 @@ private fun SettingsPage(store: Store, nav: Nav) {
         T("Sozlamalar", 34, Modifier.semantics { heading() }, 800)
 
         Head("Mavzu")
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(look.pill).padding(4.dp)) {
-            listOf("auto" to "Telefondek", "light" to "Oq", "dark" to "Qora").forEach { (k, n) ->
-                val on = store.theme == k
-                Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(if (on) look.accent else Color.Transparent).press { store.changeTheme(k) }.semantics { selected = on }, contentAlignment = Alignment.Center) {
-                    T(n, 15, weight = 600, color = if (on) look.onAccent else look.ink, lines = 1)
-                }
-            }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(look.pill)) {
+            KalitRow("Qora mavzu", null, look.dark, night = true) { store.changeTheme(if (it) "dark" else "light") }
+            KalitRow("Telefon mavzusiga moslash", null, store.theme == "auto") { store.changeTheme(if (it) "auto" else if (look.dark) "dark" else "light") }
         }
 
         Head("Yangilanishlar")
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(look.pill).press { store.changeAuto(!store.autoCheck) }.semantics(mergeDescendants = true) { selected = store.autoCheck }.padding(18.dp, 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                T("O‘zi tekshirib tursin", 17, weight = 600)
-                T("Kuniga ikki marta qaraydi, yangi versiya chiqsa xabar beradi", 14, Modifier.padding(top = 2.dp), color = look.soft)
-            }
-            val x by animateFloatAsState(if (store.autoCheck) 1f else 0f, spring(.7f, 600f), label = "kalit")
-            Box(Modifier.size(52.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(if (store.autoCheck) look.accent else look.track)) {
-                Box(Modifier.offset(3.dp + 20.dp * x, 3.dp).size(26.dp).shadow(2.dp, RoundedCornerShape(13.dp)).background(Color.White, RoundedCornerShape(13.dp)))
-            }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(look.pill)) {
+            KalitRow("O‘zi tekshirib tursin", "Kuniga ikki marta qaraydi, yangi versiya chiqsa xabar beradi", store.autoCheck) { store.changeAuto(it) }
         }
         val self = store.self
         BigButton(
@@ -721,3 +713,18 @@ private fun SettingsPage(store: Store, nav: Nav) {
 @Composable
 private fun Head(t: String) = T(t, 20, Modifier.padding(top = 12.dp).semantics { heading() }, 700)
 
+/** Matnli qator va shisha kalit: qatorning istalgan joyi bosiladi. */
+@Composable
+private fun KalitRow(title: String, sub: String?, on: Boolean, night: Boolean = false, change: (Boolean) -> Unit) {
+    val look = LocalLook.current
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, remember { MutableInteractionSource() }, indication = null, role = Role.Switch, onValueChange = change).padding(18.dp, 14.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            T(title, 17, weight = 600)
+            if (sub != null) T(sub, 14, Modifier.padding(top = 2.dp), color = look.soft)
+        }
+        ShishaKalit(on, look.dark, night = night, onChange = null)
+    }
+}
